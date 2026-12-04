@@ -1,0 +1,721 @@
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DARKNESS - The Lost World</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    background: #050807;
+    color: white;
+    font-family: Arial, sans-serif;
+    overflow: hidden;
+}
+
+.screen {
+    position: absolute;
+    inset: 0;
+    display: none;
+    justify-content: center;
+    align-items: center;
+    flex-direction: column;
+}
+
+.active {
+    display: flex;
+}
+
+#menu {
+    background:
+    linear-gradient(#0009,#000c),
+    radial-gradient(circle, #193329, #020504 75%);
+}
+
+h1 {
+    font-size: clamp(40px, 7vw, 85px);
+    letter-spacing: 8px;
+    color: #b8ffcf;
+    text-shadow: 0 0 25px #00ff77;
+    margin-bottom: 10px;
+}
+
+.subtitle {
+    color: #aaa;
+    letter-spacing: 5px;
+    margin-bottom: 40px;
+}
+
+button {
+    background: #10251b;
+    border: 1px solid #35ff83;
+    color: white;
+    padding: 15px 35px;
+    margin: 8px;
+    font-size: 17px;
+    cursor: pointer;
+    transition: .2s;
+    border-radius: 5px;
+}
+
+button:hover {
+    background: #28a75a;
+    box-shadow: 0 0 20px #35ff83;
+    transform: scale(1.05);
+}
+
+.panel {
+    background: #09130ff0;
+    padding: 30px;
+    border: 1px solid #315c43;
+    border-radius: 10px;
+    text-align: center;
+    max-width: 700px;
+    width: 90%;
+}
+
+.characters {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.character {
+    background: #14251b;
+    padding: 20px 8px;
+    border: 1px solid #45654e;
+    cursor: pointer;
+    border-radius: 8px;
+}
+
+.character.selected {
+    border: 2px solid #4aff8b;
+    background: #235237;
+}
+
+#game {
+    background: #020604;
+}
+
+canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+
+#hud {
+    position: absolute;
+    top: 15px;
+    left: 15px;
+    background: #000b;
+    padding: 15px;
+    border: 1px solid #39734e;
+    border-radius: 8px;
+    line-height: 1.8;
+}
+
+#shop {
+    background: #000d;
+    z-index: 5;
+}
+
+#shop .panel {
+    max-height: 90vh;
+    overflow: auto;
+}
+
+#notification {
+    position: absolute;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #b7ffc7;
+    background: #000b;
+    padding: 12px 25px;
+    text-align: center;
+    border-radius: 8px;
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- MENU -->
+<div id="menu" class="screen active">
+
+    <h1>DARKNESS</h1>
+    <div class="subtitle">THE LOST WORLD</div>
+
+    <p>10 SOBREVIVENTES. UM MUNDO. NENHUMA SAÍDA.</p>
+
+    <br>
+
+    <button onclick="showScreen('lobby')">
+        JOGAR
+    </button>
+
+    <button onclick="showScreen('characters')">
+        PERSONAGENS
+    </button>
+
+    <button onclick="openShop()">
+        LOJA DE UPGRADES
+    </button>
+
+    <p style="margin-top:40px;color:#777">
+        Explore. Sobreviva. Não confie na escuridão.
+    </p>
+
+</div>
+
+<!-- PERSONAGENS -->
+<div id="characters" class="screen">
+
+    <div class="panel">
+        <h2>ESCOLHA SEU PERSONAGEM</h2>
+
+        <div class="characters" id="characterList"></div>
+
+        <button onclick="showScreen('menu')">VOLTAR</button>
+    </div>
+
+</div>
+
+<!-- LOBBY -->
+<div id="lobby" class="screen">
+
+    <div class="panel">
+        <h2>LOBBY DE SOBREVIVENTES</h2>
+
+        <p>Jogadores na partida: <span id="playerCount">1</span>/10</p>
+
+        <br>
+
+        <button onclick="addPlayer()">ADICIONAR JOGADOR</button>
+
+        <div id="players"></div>
+
+        <br>
+
+        <button onclick="startGame()">INICIAR AVENTURA</button>
+
+        <button onclick="showScreen('menu')">VOLTAR</button>
+    </div>
+
+</div>
+
+<!-- JOGO -->
+<div id="game" class="screen">
+
+    <canvas id="world"></canvas>
+
+    <div id="hud">
+        ❤️ Vida: <span id="health">100</span><br>
+        🔦 Energia: <span id="energy">100</span><br>
+        💰 Moedas: <span id="coins">0</span><br>
+        👻 Ameaça: <span id="threat">BAIXA</span><br>
+        🎯 <span id="mission">Encontre o primeiro objeto.</span>
+        <br>
+        <button onclick="openShop()">LOJA</button>
+        <button onclick="showScreen('menu')">SAIR</button>
+    </div>
+
+    <div id="notification">
+        WASD ou SETAS para movimentar | F para lanterna
+    </div>
+
+</div>
+
+<!-- LOJA -->
+<div id="shop" class="screen">
+
+    <div class="panel">
+
+        <h2>LOJA DE SOBREVIVÊNCIA</h2>
+
+        <p>Compre melhorias para sobreviver.</p>
+
+        <h3>💰 Moedas: <span id="shopCoins">0</span></h3>
+
+        <button onclick="buyUpgrade('life', 50)">
+            ❤️ Vida extra - 50 moedas
+        </button>
+
+        <button onclick="buyUpgrade('light', 40)">
+            🔦 Lanterna melhor - 40 moedas
+        </button>
+
+        <button onclick="buyUpgrade('speed', 60)">
+            ⚡ Velocidade - 60 moedas
+        </button>
+
+        <button onclick="buyUpgrade('battery', 35)">
+            🔋 Bateria extra - 35 moedas
+        </button>
+
+        <br><br>
+
+        <button onclick="closeShop()">VOLTAR AO JOGO</button>
+
+    </div>
+
+</div>
+
+<script>
+
+// CONFIGURAÇÕES
+
+const characters = [
+    {name:"Alex", icon:"🧑", skill:"Equilibrado"},
+    {name:"Luna", icon:"👩", skill:"Mais velocidade"},
+    {name:"Ghost", icon:"🥷", skill:"Exploração"},
+    {name:"Hunter", icon:"🧔", skill:"Resistência"},
+    {name:"Shadow", icon:"🧛", skill:"Furtividade"},
+    {name:"Medic", icon:"👨‍⚕️", skill:"Vida extra"}
+];
+
+let selectedCharacter = 0;
+let players = ["Jogador 1"];
+let coins = 100;
+let health = 100;
+let energy = 100;
+let speed = 3;
+let flashlight = true;
+let gameRunning = false;
+
+const keys = {};
+
+function showScreen(id) {
+
+    document.querySelectorAll(".screen")
+    .forEach(s => s.classList.remove("active"));
+
+    document.getElementById(id).classList.add("active");
+}
+
+function createCharacters() {
+
+    const list = document.getElementById("characterList");
+
+    characters.forEach((c,i) => {
+
+        let div = document.createElement("div");
+
+        div.className = "character" +
+        (i === selectedCharacter ? " selected" : "");
+
+        div.innerHTML = `
+            <div style="font-size:40px">${c.icon}</div>
+            <b>${c.name}</b>
+            <p>${c.skill}</p>
+        `;
+
+        div.onclick = () => {
+
+            selectedCharacter = i;
+            createCharacters();
+
+        };
+
+        list.appendChild(div);
+
+    });
+
+}
+
+createCharacters();
+
+// JOGADORES
+
+function addPlayer() {
+
+    if(players.length >= 10) {
+        alert("Limite de 10 jogadores!");
+        return;
+    }
+
+    players.push("Jogador " + (players.length + 1));
+
+    updatePlayers();
+
+}
+
+function updatePlayers() {
+
+    document.getElementById("playerCount")
+    .innerText = players.length;
+
+    document.getElementById("players").innerHTML =
+    players.map((p,i) => `
+        <p>👤 ${p} ${i === 0 ? "(Líder)" : ""}</p>
+    `).join("");
+
+}
+
+updatePlayers();
+
+// LOJA
+
+function openShop() {
+
+    document.getElementById("shopCoins").innerText = coins;
+
+    showScreen("shop");
+
+}
+
+function closeShop() {
+
+    showScreen("game");
+
+}
+
+function buyUpgrade(type,cost) {
+
+    if(coins < cost) {
+        alert("Moedas insuficientes!");
+        return;
+    }
+
+    coins -= cost;
+
+    if(type === "life") health = Math.min(100,health+30);
+    if(type === "light") flashlight = true;
+    if(type === "speed") speed += 0.5;
+    if(type === "battery") energy = Math.min(100,energy+40);
+
+    document.getElementById("shopCoins").innerText = coins;
+    updateHUD();
+
+    alert("Upgrade comprado!");
+
+}
+
+// MUNDO ABERTO
+
+const canvas = document.getElementById("world");
+const ctx = canvas.getContext("2d");
+
+let world = {
+    width: 5000,
+    height: 5000
+};
+
+let player = {
+    x: 2500,
+    y: 2500,
+    size: 18
+};
+
+let monster = {
+    x: 3100,
+    y: 3100,
+    size: 28,
+    active: true
+};
+
+let objects = [];
+
+for(let i=0;i<100;i++) {
+
+    objects.push({
+        x: Math.random()*world.width,
+        y: Math.random()*world.height,
+        found:false
+    });
+
+}
+
+function resizeCanvas() {
+
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    canvas.width = innerWidth*dpr;
+    canvas.height = innerHeight*dpr;
+
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+
+}
+
+window.addEventListener("resize",resizeCanvas);
+resizeCanvas();
+
+// CONTROLES
+
+window.addEventListener("keydown",e => {
+
+    keys[e.key.toLowerCase()] = true;
+
+    if(e.key.toLowerCase() === "f") {
+        flashlight = !flashlight;
+    }
+
+});
+
+window.addEventListener("keyup",e => {
+
+    keys[e.key.toLowerCase()] = false;
+
+});
+
+// INICIAR
+
+function startGame() {
+
+    health = 100;
+    energy = 100;
+
+    player.x = 2500;
+    player.y = 2500;
+
+    showScreen("game");
+
+    gameRunning = true;
+
+    requestAnimationFrame(gameLoop);
+
+}
+
+// DESENHAR MUNDO
+
+function drawWorld() {
+
+    const w = innerWidth;
+    const h = innerHeight;
+
+    const cameraX = player.x-w/2;
+    const cameraY = player.y-h/2;
+
+    ctx.fillStyle = "#101d16";
+    ctx.fillRect(0,0,w,h);
+
+    ctx.save();
+    ctx.translate(-cameraX,-cameraY);
+
+    // GRAMA
+
+    for(let x=0;x<world.width;x+=100) {
+
+        for(let y=0;y<world.height;y+=100) {
+
+            ctx.fillStyle =
+            ((x+y)/100)%2 === 0 ? "#14271a" : "#192d20";
+
+            ctx.fillRect(x,y,100,100);
+
+        }
+
+    }
+
+    // ÁRVORES
+
+    for(let i=0;i<180;i++) {
+
+        let x=(i*173)%world.width;
+        let y=(i*311)%world.height;
+
+        ctx.fillStyle="#08150d";
+        ctx.beginPath();
+        ctx.arc(x,y,35,0,Math.PI*2);
+        ctx.fill();
+
+        ctx.fillStyle="#25442a";
+        ctx.beginPath();
+        ctx.arc(x,y,25,0,Math.PI*2);
+        ctx.fill();
+
+    }
+
+    // OBJETOS
+
+    objects.forEach(o => {
+
+        if(!o.found) {
+
+            ctx.fillStyle="#e6cf63";
+            ctx.fillRect(o.x,o.y,12,12);
+
+            ctx.shadowBlur=15;
+            ctx.shadowColor="#ffcc44";
+
+            ctx.fillRect(o.x,o.y,12,12);
+
+            ctx.shadowBlur=0;
+
+        }
+
+    });
+
+    // MONSTRO
+
+    if(monster.active) {
+
+        ctx.fillStyle="#050000";
+        ctx.shadowColor="red";
+        ctx.shadowBlur=30;
+
+        ctx.beginPath();
+        ctx.arc(monster.x,monster.y,monster.size,0,Math.PI*2);
+        ctx.fill();
+
+        ctx.shadowBlur=0;
+
+        ctx.fillStyle="red";
+        ctx.fillRect(monster.x-10,monster.y-5,5,5);
+        ctx.fillRect(monster.x+7,monster.y-5,5,5);
+
+    }
+
+    // JOGADOR
+
+    ctx.fillStyle="#80ffc0";
+    ctx.shadowColor="#00ff88";
+    ctx.shadowBlur=20;
+
+    ctx.beginPath();
+    ctx.arc(player.x,player.y,player.size,0,Math.PI*2);
+    ctx.fill();
+
+    ctx.shadowBlur=0;
+
+    ctx.restore();
+
+    // EFEITO DE ESCURIDÃO
+
+    if(flashlight && energy > 0) {
+
+        const gradient = ctx.createRadialGradient(
+            w/2,h/2,30,
+            w/2,h/2,320
+        );
+
+        gradient.addColorStop(0,"transparent");
+        gradient.addColorStop(1,"rgba(0,0,0,0.96)");
+
+        ctx.fillStyle=gradient;
+        ctx.fillRect(0,0,w,h);
+
+    } else {
+
+        ctx.fillStyle="rgba(0,0,0,0.88)";
+        ctx.fillRect(0,0,w,h);
+
+    }
+
+}
+
+// COLISÕES E MISSÕES
+
+function updateGame() {
+
+    if(keys["w"] || keys["arrowup"]) player.y-=speed;
+    if(keys["s"] || keys["arrowdown"]) player.y+=speed;
+    if(keys["a"] || keys["arrowleft"]) player.x-=speed;
+    if(keys["d"] || keys["arrowright"]) player.x+=speed;
+
+    player.x=Math.max(20,Math.min(world.width-20,player.x));
+    player.y=Math.max(20,Math.min(world.height-20,player.y));
+
+    if(flashlight && energy > 0) {
+        energy-=0.015;
+    }
+
+    // PEGAR OBJETOS
+
+    objects.forEach(o => {
+
+        if(!o.found &&
+        Math.hypot(player.x-o.x,player.y-o.y)<35) {
+
+            o.found=true;
+            coins+=10;
+
+            updateHUD();
+
+            document.getElementById("mission")
+            .innerText="Objeto encontrado! Procure mais.";
+
+        }
+
+    });
+
+    // MONSTRO SEGUE O JOGADOR
+
+    if(monster.active) {
+
+        let dx=player.x-monster.x;
+        let dy=player.y-monster.y;
+
+        let distance=Math.hypot(dx,dy);
+
+        if(distance>0) {
+
+            monster.x+=(dx/distance)*0.7;
+            monster.y+=(dy/distance)*0.7;
+
+        }
+
+        if(distance<45) {
+
+            health-=0.15;
+
+            if(health<=0) {
+
+                health=0;
+                gameRunning=false;
+
+                alert("VOCÊ FOI CAPTURADO PELA ESCURIDÃO!");
+
+                showScreen("menu");
+
+            }
+
+        }
+
+        document.getElementById("threat").innerText =
+        distance<300 ? "ALTA" : distance<700 ? "MÉDIA" : "BAIXA";
+
+    }
+
+    updateHUD();
+
+}
+
+function updateHUD() {
+
+    document.getElementById("health").innerText =
+    Math.ceil(health);
+
+    document.getElementById("energy").innerText =
+    Math.ceil(energy);
+
+    document.getElementById("coins").innerText=coins;
+
+}
+
+// LOOP
+
+function gameLoop() {
+
+    if(!gameRunning) return;
+
+    updateGame();
+    drawWorld();
+
+    requestAnimationFrame(gameLoop);
+
+}
+
+</script>
+
+</body>
+</html>
