@@ -1,874 +1,851 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>NIGHTMARE - The Forsaken (Mansão)</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A Mansão Sombria - Co-op 2 Jogadores 3D</title>
+    <!-- Importação do Three.js para renderização 3D realista -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700&display=swap');
 
-<!-- Three.js r128 -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
 
-<style>
-  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-  body {
-    margin: 0;
-    background: #050609;
-    color: #f0f0f5;
-    font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-    overflow: hidden;
-  }
+        body {
+            background-color: #050507;
+            color: #e5e5e5;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
 
-  /* MENU PRINCIPAL */
-  #menu {
-    position: absolute;
-    inset: 0;
-    z-index: 20;
-    background: radial-gradient(circle at center, #2d111a 0%, #07080d 75%, #020204 100%);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 12px;
-  }
-  .panel {
-    width: min(480px, 96%);
-    max-height: 95vh;
-    overflow-y: auto;
-    padding: 24px;
-    background: rgba(14, 16, 24, 0.94);
-    border: 1px solid #8a263e;
-    border-radius: 16px;
-    box-shadow: 0 0 50px rgba(175, 15, 48, 0.35);
-    backdrop-filter: blur(8px);
-  }
-  h1 {
-    color: #f02e4c;
-    font-size: 36px;
-    letter-spacing: 4px;
-    margin: 0 0 4px 0;
-    text-shadow: 0 0 18px rgba(240, 46, 76, 0.6);
-  }
-  h3 {
-    color: #b8bcc8;
-    letter-spacing: 2px;
-    margin: 0 0 12px 0;
-    font-size: 13px;
-  }
-  h2 { color: #ff5368; margin-top: 0; }
-  hr { border: 0; border-top: 1px solid #2b2f3e; margin: 14px 0; }
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
 
-  button {
-    background: linear-gradient(180deg, #b31b3b 0%, #7d1128 100%);
-    color: white;
-    border: 1px solid #d43556;
-    padding: 11px 15px;
-    border-radius: 8px;
-    margin: 4px;
-    cursor: pointer;
-    font-weight: bold;
-    font-size: 13px;
-    transition: transform 0.1s, filter 0.15s;
-  }
-  button:hover { filter: brightness(1.2); transform: translateY(-1px); }
-  button:active { transform: translateY(1px); }
-  button.secondary {
-    background: linear-gradient(180deg, #2a2f3f 0%, #1b1e29 100%);
-    border-color: #464e66;
-  }
+        /* Divisória Central da Tela Dividida (2 Jogadores) */
+        #split-divider {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 3px;
+            transform: translateX(-50%);
+            background: linear-gradient(to bottom, rgba(255,255,255,0.08), rgba(239,68,68,0.45), rgba(255,255,255,0.08));
+            z-index: 12;
+            pointer-events: none;
+            display: none;
+        }
 
-  input {
-    padding: 11px;
-    background: #1a1d27;
-    color: white;
-    border: 1px solid #484d61;
-    border-radius: 8px;
-    width: 60%;
-    margin: 5px;
-    outline: none;
-  }
+        /* Efeitos de Vinheta e Alerta por Jogador */
+        .player-vignette {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(0,0,0,0) 48%, rgba(0,0,0,0.85) 100%);
+            z-index: 5;
+        }
+        .player-danger {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            pointer-events: none;
+            background: radial-gradient(circle, rgba(139,0,0,0) 38%, rgba(185,0,0,0.55) 100%);
+            opacity: 0;
+            z-index: 6;
+            transition: opacity 0.12s ease;
+        }
 
-  /* ÁREA DO JOGO */
-  #game { position: absolute; inset: 0; display: none; }
+        /* Miras */
+        .crosshair {
+            position: fixed;
+            top: 50%;
+            width: 7px;
+            height: 7px;
+            transform: translate(-50%, -50%);
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.55);
+            border: 1px solid rgba(0, 0, 0, 0.85);
+            pointer-events: none;
+            z-index: 10;
+        }
 
-  /* HUD SUPERIOR ESQUERDO */
-  #hud {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    z-index: 10;
-    background: rgba(8, 10, 16, 0.85);
-    border: 1px solid rgba(158, 24, 52, 0.6);
-    padding: 12px 14px;
-    border-radius: 12px;
-    font-size: 13px;
-    line-height: 1.55;
-    backdrop-filter: blur(4px);
-    max-width: 270px;
-  }
-  .hud-btns { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-  .hud-btns button { padding: 6px 9px; font-size: 11px; margin: 0; }
+        /* HUD de cada Jogador */
+        .player-hud {
+            position: fixed;
+            top: 14px;
+            z-index: 15;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 245px;
+        }
 
-  /* MINIMAPA / RADAR DA MANSÃO (CANTO SUPERIOR DIREITO) */
-  #radarContainer {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    z-index: 10;
-    background: rgba(8, 10, 16, 0.88);
-    border: 2px solid #8a263e;
-    border-radius: 12px;
-    padding: 8px;
-    text-align: center;
-    box-shadow: 0 0 20px rgba(0,0,0,0.8);
-    transition: all 0.25s ease;
-  }
-  #radarContainer.expanded {
-    top: 50%;
-    right: 50%;
-    transform: translate(50%, -50%);
-    z-index: 18;
-    background: rgba(8, 10, 16, 0.96);
-    padding: 16px;
-    box-shadow: 0 0 60px rgba(0, 0, 0, 0.95);
-  }
-  #radarCanvas {
-    display: block;
-    background: #0d1017;
-    border-radius: 8px;
-    border: 1px solid #2b3142;
-  }
-  .radar-legend {
-    display: flex;
-    justify-content: space-around;
-    font-size: 10px;
-    margin-top: 5px;
-    color: #ccc;
-  }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; }
+        #p1-hud { left: 14px; }
+        #p2-hud { right: 14px; display: none; }
 
-  /* MIRA CENTRAL EM 1ª PESSOA */
-  #crosshair {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    width: 6px;
-    height: 6px;
-    background: rgba(255, 255, 255, 0.55);
-    border-radius: 50%;
-    transform: translate(-50%, -50%);
-    pointer-events: none;
-    z-index: 6;
-  }
+        .hud-card {
+            background: rgba(11, 11, 15, 0.84);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 12px;
+            padding: 10px 13px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+        }
 
-  /* EFEITO DE DANO / PROXIMIDADE DA CRIATURA */
-  #dangerVignette {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 5;
-    box-shadow: inset 0 0 0px rgba(220, 0, 20, 0);
-    transition: box-shadow 0.15s;
-  }
+        .title-horror {
+            font-family: 'Cinzel', serif;
+            letter-spacing: 1px;
+        }
 
-  /* MENSAGEM DE STATUS */
-  #message {
-    position: absolute;
-    bottom: 85px;
-    left: 10px;
-    right: 10px;
-    text-align: center;
-    color: #ff6b81;
-    font-size: 16px;
-    font-weight: bold;
-    text-shadow: 0 2px 8px #000;
-    pointer-events: none;
-    z-index: 8;
-  }
+        .bar-container {
+            width: 100%;
+            height: 6px;
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 99px;
+            overflow: hidden;
+            margin-top: 3px;
+        }
 
-  /* MODAL DA LOJA DE APRIMORAMENTOS */
-  #shop {
-    display: none;
-    position: absolute;
-    z-index: 25;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: rgba(14, 16, 24, 0.97);
-    padding: 20px;
-    border: 1px solid #b31b3b;
-    border-radius: 14px;
-    width: min(420px, 95%);
-    max-height: 90vh;
-    overflow-y: auto;
-    text-align: center;
-    box-shadow: 0 0 50px rgba(0, 0, 0, 0.95);
-  }
-  .upgrade-item {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    background: #191d2b;
-    border: 1px solid #2e344a;
-    border-radius: 10px;
-    padding: 10px 12px;
-    margin: 8px 0;
-    text-align: left;
-  }
-  .upgrade-info b { color: #ff5c77; font-size: 14px; display: block; }
-  .upgrade-info small { color: #aab0c4; font-size: 11px; }
+        .bar-fill {
+            height: 100%;
+            border-radius: 99px;
+            transition: width 0.12s ease;
+        }
 
-  /* NOTIFICAÇÃO FLUTUANTE (SEM ALERT) */
-  #toast {
-    position: fixed;
-    top: 20px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(18, 20, 30, 0.96);
-    border: 1px solid #e62e50;
-    color: #fff;
-    padding: 12px 20px;
-    border-radius: 10px;
-    z-index: 50;
-    font-size: 14px;
-    font-weight: bold;
-    box-shadow: 0 8px 30px rgba(0,0,0,0.8);
-    display: none;
-    text-align: center;
-    max-width: 90%;
-  }
+        /* Minimapa Radar Central Compartilhado */
+        #center-radar-wrapper {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 18;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
 
-  /* CONTROLES MOBILE */
-  #controls {
-    position: absolute;
-    bottom: 16px;
-    left: 12px;
-    right: 12px;
-    display: none;
-    justify-content: space-between;
-    align-items: flex-end;
-    z-index: 12;
-    pointer-events: none;
-  }
-  .dpad, .action-pad { pointer-events: auto; display: flex; gap: 6px; }
-  #controls button {
-    width: 54px;
-    height: 54px;
-    background: rgba(30, 34, 48, 0.78);
-    border: 1px solid rgba(255, 255, 255, 0.25);
-    font-size: 18px;
-    border-radius: 12px;
-    margin: 0;
-    padding: 0;
-  }
-</style>
+        #shared-objective-bar {
+            background: rgba(10, 10, 14, 0.9);
+            border: 1px solid rgba(251, 191, 36, 0.35);
+            border-radius: 99px;
+            padding: 5px 14px;
+            font-size: 12px;
+            font-weight: 700;
+            display: flex;
+            gap: 14px;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.75);
+        }
+
+        #minimap-box {
+            width: 142px;
+            height: 142px;
+            background: rgba(9, 11, 15, 0.92);
+            border: 2px solid rgba(255, 255, 255, 0.22);
+            border-radius: 14px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.85);
+            cursor: pointer;
+        }
+
+        #minimap-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .map-label {
+            position: absolute;
+            bottom: 2px;
+            left: 0;
+            right: 0;
+            text-align: center;
+            font-size: 9px;
+            font-weight: 700;
+            color: rgba(255,255,255,0.75);
+            background: rgba(0,0,0,0.6);
+            padding: 2px 0;
+        }
+
+        /* Dicas de Controle na Parte Inferior */
+        .controls-strip {
+            position: fixed;
+            bottom: 12px;
+            z-index: 15;
+            background: rgba(12, 12, 16, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 10px;
+            padding: 7px 12px;
+            font-size: 11px;
+            color: #d1d5db;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            max-width: 46vw;
+        }
+
+        #p1-controls-strip { left: 14px; }
+        #p2-controls-strip { right: 14px; display: none; }
+
+        .key-badge {
+            background: rgba(255,255,255,0.14);
+            padding: 1px 5px;
+            border-radius: 4px;
+            font-weight: 700;
+            color: #fbbf24;
+        }
+
+        /* Mensagem de Alerta / Resgate */
+        #toast-msg {
+            position: fixed;
+            top: 26%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(153, 27, 27, 0.94);
+            border: 1px solid #f87171;
+            color: #fff;
+            padding: 10px 22px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 700;
+            z-index: 30;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.8);
+        }
+
+        .downed-banner {
+            position: fixed;
+            top: 44%;
+            transform: translate(-50%, -50%);
+            background: rgba(127, 29, 29, 0.92);
+            border: 2px solid #ef4444;
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            text-align: center;
+            z-index: 20;
+            display: none;
+        }
+
+        /* Modais */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(4, 4, 6, 0.88);
+            backdrop-filter: blur(10px);
+            z-index: 40;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .modal-backdrop.open {
+            display: flex;
+        }
+
+        .modal-panel {
+            background: linear-gradient(145deg, #14141a, #0a0a0e);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 18px;
+            padding: 22px;
+            width: 100%;
+            max-width: 660px;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.95);
+            max-height: 92vh;
+            overflow-y: auto;
+        }
+
+        .mode-selector {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+
+        .mode-card {
+            background: rgba(255,255,255,0.04);
+            border: 2px solid rgba(255,255,255,0.12);
+            border-radius: 12px;
+            padding: 14px;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+
+        .mode-card.selected {
+            border-color: #ef4444;
+            background: rgba(185, 28, 28, 0.22);
+            box-shadow: 0 0 20px rgba(239, 68, 68, 0.25);
+        }
+
+        .upgrade-item {
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+
+        .upgrade-btn, .action-btn {
+            background: linear-gradient(135deg, #b91c1c, #7f1d1d);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 9px 14px;
+            font-weight: 700;
+            font-size: 13px;
+            cursor: pointer;
+            transition: transform 0.15s, opacity 0.15s;
+        }
+
+        .action-btn {
+            background: rgba(30, 30, 38, 0.95);
+            border: 1px solid rgba(255,255,255,0.18);
+        }
+
+        .upgrade-btn:hover:not(:disabled), .action-btn:hover {
+            transform: scale(1.03);
+        }
+
+        .upgrade-btn:disabled {
+            background: #27272a;
+            color: #71717a;
+            cursor: not-allowed;
+        }
+
+        .legend-dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+    </style>
 </head>
-
 <body>
 
-<!-- NOTIFICAÇÃO CUSTOMIZADA -->
-<div id="toast"></div>
+    <canvas id="game-canvas"></canvas>
 
-<!-- MENU PRINCIPAL -->
-<div id="menu">
-  <div class="panel">
-    <h1>NIGHTMARE</h1>
-    <h3>THE FORSAKEN • MANSÃO GRANNY</h3>
-    <p style="font-size:13px; color:#ccc;">
-      Explore os cômodos da mansão, encontre as <b>3 Chaves Enferrujadas</b> e fuja pela porta principal antes que <b>A Criatura</b> te alcance.
-    </p>
+    <!-- Divisória Central -->
+    <div id="split-divider"></div>
 
-    <button onclick="startGame(false)">🏚️ JOGAR SOLO</button>
-    <button onclick="startGame(true)">👥 2 JOGADORES NO PC</button>
+    <!-- Vinhetas e Alertas Visuais por Tela -->
+    <div id="p1-vignette" class="player-vignette" style="left:0; width:100%;"></div>
+    <div id="p1-danger" class="player-danger" style="left:0; width:100%;"></div>
+    <div id="p2-vignette" class="player-vignette" style="left:50%; width:50%; display:none;"></div>
+    <div id="p2-danger" class="player-danger" style="left:50%; width:50%; display:none;"></div>
 
-    <hr>
-    <h3 style="margin-bottom:6px;">🌐 MULTIPLAYER (SALAS)</h3>
-    <button class="secondary" onclick="createRoom(false)">CRIAR SALA PÚBLICA</button>
-    <button class="secondary" onclick="createRoom(true)">CRIAR SALA PRIVADA</button>
-    <div>
-      <input id="roomCode" placeholder="Código da sala (ex: A8F2K1)">
-      <button onclick="joinRoom()">ENTRAR</button>
+    <!-- Miras -->
+    <div id="p1-crosshair" class="crosshair" style="left:50%;"></div>
+    <div id="p2-crosshair" class="crosshair" style="left:75%; display:none;"></div>
+
+    <!-- Banners de Jogador Caído -->
+    <div id="p1-downed-banner" class="downed-banner" style="left:25%;">
+        🩸 JOGADOR 1 FOI PEGO!<br>
+        <span style="font-size:11px; color:#fca5a5;">Jogador 2: chegue perto e aperte [Enter] para reanimar! (<span id="p1-bleed-timer">15</span>s)</span>
+    </div>
+    <div id="p2-downed-banner" class="downed-banner" style="left:75%;">
+        🩸 JOGADOR 2 FOI PEGO!<br>
+        <span style="font-size:11px; color:#fca5a5;">Jogador 1: chegue perto e aperte [E] para reanimar! (<span id="p2-bleed-timer">15</span>s)</span>
     </div>
 
-    <hr>
-    <button onclick="openShop()">⚙️ APRIMORAMENTOS & LOJA</button>
-    <p style="margin:8px 0 4px 0;">💰 Nightmare Coins: <b style="color:#ffd166" id="coins">500</b> NC</p>
-    <p style="color:#888; font-size:11px; margin:0;">
-      Controles: <b>WASD</b> Mover • <b>Mouse / Q-E</b> Girar • <b>Shift</b> Correr • <b>V</b> Câmera (1ª/2ª Pessoa) • <b>M</b> Mapa
-    </p>
-  </div>
-</div>
+    <div id="toast-msg">Alerta!</div>
 
-<!-- TELA DO JOGO -->
-<div id="game">
-  <div id="dangerVignette"></div>
-  <div id="crosshair"></div>
-
-  <!-- HUD -->
-  <div id="hud">
-    <b style="color:#f34b67; font-size:15px;">🏚️ MANSÃO NIGHTMARE</b><br>
-    ❤️ Vida: <b id="health">100</b>/<span id="maxHealthHud">100</span> &nbsp;|&nbsp; ⚡ Stamina: <b id="stamina">100</b>%<br>
-    🔑 Chaves: <b style="color:#ffd166" id="keysCount">0</b>/3 &nbsp;|&nbsp; 💰 <b id="gameCoins">500</b> NC<br>
-    👁️ Visão: <b style="color:#64dfdf" id="camModeLabel">1ª Pessoa</b><br>
-    <div class="hud-btns">
-      <button onclick="toggleCameraMode()">👁️ Visão (V)</button>
-      <button onclick="toggleRadarExpand()">🗺️ Mapa (M)</button>
-      <button onclick="openShop()">⚙️ Aprimorar</button>
-      <button class="secondary" onclick="exitGame()">🚪 Sair</button>
+    <!-- HUD JOGADOR 1 (Esquerda) -->
+    <div id="p1-hud" class="player-hud">
+        <div class="hud-card" style="border-left: 4px solid #38bdf8;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-size:12px; color:#38bdf8; font-weight:800;">JOGADOR 1</span>
+                <span id="p1-room" style="font-size:11px; color:#fbbf24; font-weight:700;">Hall Principal</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:#d1d5db;">
+                <span>⚡ Fôlego</span>
+                <span id="p1-stamina-text">100%</span>
+            </div>
+            <div class="bar-container">
+                <div id="p1-stamina-bar" class="bar-fill" style="width:100%; background:#38bdf8;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:#d1d5db; margin-top:6px;">
+                <span>🔦 Lanterna (<span id="p1-cam-label">1ªP</span>)</span>
+                <span id="p1-battery-text">100%</span>
+            </div>
+            <div class="bar-container">
+                <div id="p1-battery-bar" class="bar-fill" style="width:100%; background:#eab308;"></div>
+            </div>
+        </div>
     </div>
-  </div>
 
-  <!-- MAPA / RADAR DA MANSÃO -->
-  <div id="radarContainer" onclick="toggleRadarExpand()" title="Clique ou pressione M para ampliar">
-    <canvas id="radarCanvas" width="175" height="175"></canvas>
-    <div class="radar-legend">
-      <span><i class="dot" style="background:#3b82f6"></i>Você</span>
-      <span id="p2Legend" style="display:none;"><i class="dot" style="background:#22c55e"></i>P2</span>
-      <span><i class="dot" style="background:#ef4444"></i>Criatura</span>
-      <span><i class="dot" style="background:#facc15"></i>Chave</span>
+    <!-- HUD JOGADOR 2 (Direita) -->
+    <div id="p2-hud" class="player-hud">
+        <div class="hud-card" style="border-right: 4px solid #fb923c;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px;">
+                <span style="font-size:12px; color:#fb923c; font-weight:800;">JOGADOR 2</span>
+                <span id="p2-room" style="font-size:11px; color:#fbbf24; font-weight:700;">Hall Principal</span>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:#d1d5db;">
+                <span>⚡ Fôlego</span>
+                <span id="p2-stamina-text">100%</span>
+            </div>
+            <div class="bar-container">
+                <div id="p2-stamina-bar" class="bar-fill" style="width:100%; background:#fb923c;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:11px; color:#d1d5db; margin-top:6px;">
+                <span>🔦 Lanterna (<span id="p2-cam-label">1ªP</span>)</span>
+                <span id="p2-battery-text">100%</span>
+            </div>
+            <div class="bar-container">
+                <div id="p2-battery-bar" class="bar-fill" style="width:100%; background:#eab308;"></div>
+            </div>
+        </div>
     </div>
-  </div>
 
-  <div id="message">ENCONTRE AS 3 CHAVES NOS CÔMODOS DA MANSÃO PARA ABRIR A SAÍDA!</div>
-
-  <!-- CONTROLES MOBILE -->
-  <div id="controls">
-    <div class="dpad">
-      <button id="left">◀</button>
-      <button id="forward">▲</button>
-      <button id="back">▼</button>
-      <button id="right">▶</button>
+    <!-- RADAR CENTRAL COMPARTILHADO -->
+    <div id="center-radar-wrapper">
+        <div id="shared-objective-bar">
+            <span>🗝️ Chaves: <strong id="keys-count" style="color:#fbbf24;">0 / 3</strong></span>
+            <span>🪙 Relíquias: <strong id="coins-count" style="color:#34d399;">3</strong></span>
+        </div>
+        <div id="minimap-box" onclick="toggleFullMap()" title="Pressione M para abrir o mapa geral">
+            <canvas id="minimap-canvas" width="220" height="220"></canvas>
+            <div class="map-label">RADAR [M]</div>
+        </div>
     </div>
-    <div class="action-pad">
-      <button id="turnL">↺</button>
-      <button id="turnR">↻</button>
-      <button id="camBtn" onclick="toggleCameraMode()">👁️</button>
-      <button id="run">🏃</button>
+
+    <!-- CONTROLES INFERIORES -->
+    <div id="p1-controls-strip" class="controls-strip">
+        <span><span class="key-badge">WASD</span> Mover</span>
+        <span><span class="key-badge">Q / E</span> Girar Olhar</span>
+        <span><span class="key-badge">Shift</span> Correr</span>
+        <span><span class="key-badge">R</span> Pegar/Reanimar</span>
+        <span><span class="key-badge">V</span> 1ª/2ª Pessoa</span>
+        <span><span class="key-badge">F</span> Lanterna</span>
+        <span><span class="key-badge">U</span> Aprimorar</span>
     </div>
-  </div>
-</div>
 
-<!-- LOJA DE APRIMORAMENTOS -->
-<div id="shop">
-  <h2>⚙️ APRIMORAMENTOS DO SOBREVIVENTE</h2>
-  <p>Saldo disponível: <b style="color:#ffd166" id="shopCoins">500</b> NC</p>
+    <div id="p2-controls-strip" class="controls-strip">
+        <span><span class="key-badge">Setas</span> Mover & Girar</span>
+        <span><span class="key-badge">I J K L</span> Andar Lateral</span>
+        <span><span class="key-badge">Enter</span> Pegar/Reanimar</span>
+        <span><span class="key-badge">C</span> 1ª/2ª Pessoa</span>
+        <span><span class="key-badge">H</span> Lanterna</span>
+        <span><span class="key-badge">P</span> Aprimorar</span>
+    </div>
 
-  <div id="upgradesList"></div>
+    <!-- MODAL: Mapa Geral -->
+    <div id="map-modal" class="modal-backdrop">
+        <div class="modal-panel" style="max-width:560px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+                <h2 class="title-horror" style="font-size:19px; color:#f3f4f6;">🗺️ Radar Geral da Mansão</h2>
+                <button class="action-btn" onclick="toggleFullMap()">Fechar [M]</button>
+            </div>
+            <div style="background:#08090c; border:1px solid rgba(255,255,255,0.15); border-radius:12px; padding:10px; display:flex; justify-content:center;">
+                <canvas id="fullmap-canvas" width="440" height="440" style="width:100%; max-width:420px; height:auto; border-radius:8px;"></canvas>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:center; margin-top:12px; font-size:12px; color:#d1d5db;">
+                <span><i class="legend-dot" style="background:#38bdf8;"></i>Jogador 1</span>
+                <span><i class="legend-dot" style="background:#fb923c;"></i>Jogador 2</span>
+                <span><i class="legend-dot" style="background:#ef4444;"></i>A Perseguidora</span>
+                <span><i class="legend-dot" style="background:#a855f7;"></i>Espectro</span>
+                <span><i class="legend-dot" style="background:#fbbf24;"></i>Chaves</span>
+                <span><i class="legend-dot" style="background:#10b981;"></i>Saída</span>
+            </div>
+        </div>
+    </div>
 
-  <hr>
-  <button class="secondary" onclick="closeShop()">VOLTAR AO JOGO</button>
-</div>
+    <!-- MODAL: Oficina de Aprimoramentos (P1 ou P2) -->
+    <div id="upgrade-modal" class="modal-backdrop">
+        <div class="modal-panel" style="max-width:540px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <h2 id="upgrade-modal-title" class="title-horror" style="font-size:19px; color:#fbbf24;">⬆️ Aprimoramentos - Jogador 1</h2>
+                <button class="action-btn" onclick="closeUpgradeModal()">Fechar</button>
+            </div>
+            <p style="font-size:13px; color:#9ca3af; margin-bottom:14px;">
+                Relíquias compartilhadas disponíveis: <strong id="modal-coins" style="color:#34d399; font-size:15px;">3 🪙</strong>
+            </p>
+            <div id="upgrades-list"></div>
+        </div>
+    </div>
+
+    <!-- MODAL: Tela Inicial com Seleção de Modo (1P vs 2P Co-op) -->
+    <div id="start-modal" class="modal-backdrop open">
+        <div class="modal-panel" style="text-align:center;">
+            <div style="font-size:12px; letter-spacing:3px; color:#ef4444; font-weight:700; margin-bottom:4px;">TERROR COOPERATIVO 3D</div>
+            <h1 class="title-horror" style="font-size:30px; color:#ffffff; margin-bottom:10px;">A MANSÃO SOMBRIA</h1>
+            <p style="font-size:13px; color:#d1d5db; line-height:1.5; margin-bottom:16px;">
+                Sobrevivam juntos dentro de uma mansão estilo <em>Granny</em>. Encontrem as <strong>3 Chaves Douradas</strong>, vigiem o <strong>Radar</strong> para evitar a Perseguidora, coletem <strong>Relíquias</strong> para aprimorar seus equipamentos e fujam pela <strong>Porta Norte</strong>!
+            </p>
+
+            <!-- Seletor de Modo -->
+            <div class="mode-selector">
+                <div id="mode-2p" class="mode-card selected" onclick="selectGameMode(2)">
+                    <div style="font-size:22px; margin-bottom:4px;">👥</div>
+                    <div style="font-weight:800; font-size:15px; color:#fff;">2 Jogadores (Tela Dividida)</div>
+                    <div style="font-size:11px; color:#9ca3af; margin-top:4px;">Joguem juntos no mesmo teclado! Resgatem um ao outro se forem pegos.</div>
+                </div>
+                <div id="mode-1p" class="mode-card" onclick="selectGameMode(1)">
+                    <div style="font-size:22px; margin-bottom:4px;">👤</div>
+                    <div style="font-weight:800; font-size:15px; color:#fff;">1 Jogador (Solo)</div>
+                    <div style="font-size:11px; color:#9ca3af; margin-top:4px;">Tela cheia com mouse e teclado para explorar sozinho.</div>
+                </div>
+            </div>
+
+            <!-- Resumo dos Controles -->
+            <div id="start-controls-2p" style="background:rgba(255,255,255,0.05); border-radius:12px; padding:12px; text-align:left; font-size:12px; color:#d1d5db; margin-bottom:18px; display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                <div style="border-right:1px solid rgba(255,255,255,0.1); padding-right:8px;">
+                    <strong style="color:#38bdf8;">🎮 JOGADOR 1 (Tela Esquerda)</strong><br>
+                    • <b>WASD:</b> Andar | <b>Q / E:</b> Girar Câmera<br>
+                    • <b>Shift Esq:</b> Correr | <b>R:</b> Pegar / Reanimar<br>
+                    • <b>V:</b> 1ª/2ª Pessoa | <b>F:</b> Lanterna | <b>U:</b> Melhorias
+                </div>
+                <div>
+                    <strong style="color:#fb923c;">🎮 JOGADOR 2 (Tela Direita)</strong><br>
+                    • <b>Setas ↑↓←→:</b> Andar e Girar (ou <b>IJKL</b>)<br>
+                    • <b>Shift Dir / 0:</b> Correr | <b>Enter:</b> Pegar / Reanimar<br>
+                    • <b>C:</b> 1ª/2ª Pessoa | <b>H:</b> Lanterna | <b>P:</b> Melhorias
+                </div>
+            </div>
+
+            <div id="start-controls-1p" style="display:none; background:rgba(255,255,255,0.05); border-radius:12px; padding:12px; text-align:left; font-size:12px; color:#d1d5db; margin-bottom:18px;">
+                <strong style="color:#38bdf8;">🎮 CONTROLES SOLO (1 JOGADOR)</strong><br>
+                • <b>WASD:</b> Mover | <b>Mouse (ou Q/E):</b> Olhar ao redor | <b>Shift:</b> Correr<br>
+                • <b>R (ou Espaço):</b> Pegar Chave / Abrir Porta | <b>V:</b> 1ª/2ª Pessoa | <b>F:</b> Lanterna | <b>M:</b> Mapa | <b>U:</b> Melhorias
+            </div>
+
+            <button class="upgrade-btn" style="width:100%; padding:14px; font-size:16px;" onclick="startGame()">
+                INICIAR SOBREVIVÊNCIA
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: Fim de Jogo -->
+    <div id="end-modal" class="modal-backdrop">
+        <div class="modal-panel" style="text-align:center; max-width:460px;">
+            <h1 id="end-title" class="title-horror" style="font-size:30px; color:#ef4444; margin-bottom:10px;">FIM DE JOGO!</h1>
+            <p id="end-desc" style="font-size:14px; color:#d1d5db; line-height:1.6; margin-bottom:20px;">
+                A entidade capturou os sobreviventes.
+            </p>
+            <button class="upgrade-btn" style="width:100%; padding:14px; font-size:15px;" onclick="location.reload()">
+                JOGAR NOVAMENTE
+            </button>
+        </div>
+    </div>
 
 <script>
-/* ==========================================================================
-   1. ESTADO GLOBAL, APRIMORAMENTOS E ÁUDIO PROCEDURAL
-   ========================================================================== */
-let scene, camera, renderer, clock;
-let player, player2, monster;
-let coins = 500;
-let health = 100, maxHealth = 100;
-let stamina = 100;
-let keysCollected = 0;
-let dual = false, playing = false;
-let camMode = "first"; // "first" (1ª Pessoa) ou "second" (2ª/3ª Pessoa)
-let radarExpanded = false;
-let keys = {};
-let roomCodeGlobal = "LOCAL";
+/**
+ * ============================================================================
+ * A MANSÃO SOMBRIA - MOTOR 3D CO-OP (TELA DIVIDIDA 2 JOGADORES + SOLO)
+ * ============================================================================
+ */
 
-// Sistema de Aprimoramentos Multinível
-const upgrades = {
-  flashlight: { name: "🔦 Lanterna Tática", desc: "Aumenta alcance e abertura do feixe de luz", level: 1, max: 4, baseCost: 100 },
-  radar:      { name: "📡 Sensor Biométrico", desc: "Mostra direção da Criatura e revela chaves no mapa", level: 1, max: 3, baseCost: 120 },
-  speed:      { name: "👟 Botas Silenciosas", desc: "Aumenta velocidade e reduz barulho dos passos", level: 1, max: 4, baseCost: 150 },
-  armor:      { name: "🛡️ Resistência Física", desc: "Aumenta vida máxima (+25) e reduz dano", level: 1, max: 4, baseCost: 150 },
-  stealth:    { name: "🥷 Traje Sombrio", desc: "Dificulta que a Criatura te veja no escuro", level: 1, max: 3, baseCost: 180 }
+const GAME_STATE = {
+    numPlayers: 2, // 2 = Tela Dividida Co-op, 1 = Solo
+    started: false,
+    paused: false,
+    gameOver: false,
+    keysCollected: 0,
+    totalKeys: 3,
+    coins: 3, // Relíquias compartilhadas entre os dois jogadores
+    activeUpgradePlayer: 0
 };
 
-// Listas de colisão e objetos interativos da mansão
-let wallColliders = [];
-let keyMeshes = [];
-let coinMeshes = [];
-let flickeringLights = [];
-let exitDoorMesh = null;
-let exitDoorBox = null;
+// --- SISTEMA DE ÁUDIO PROCEDURAL ---
+class HorrorAudio {
+    constructor() {
+        this.ctx = null;
+        this.lastHeartbeat = 0;
+    }
 
-// Web Audio API para efeitos sonoros de terror sem arquivos externos
-let audioCtx = null;
-let lastStepTime = 0;
-let lastHeartbeatTime = 0;
+    init() {
+        if (!this.ctx) {
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.startAmbientDrone();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+    }
 
-function initAudio() {
-  if (!audioCtx) {
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }
-  if (audioCtx.state === "suspended") audioCtx.resume();
+    startAmbientDrone() {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 42;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = 105;
+        gain.gain.value = 0.04;
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+    }
+
+    playClick() {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(580, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + 0.05);
+        gain.gain.setValueAtTime(0.14, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.05);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.05);
+    }
+
+    playPickup(isImportant = false) {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isImportant ? 520 : 740, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(isImportant ? 1040 : 1180, this.ctx.currentTime + 0.24);
+        gain.gain.setValueAtTime(0.22, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.25);
+    }
+
+    playFootstep(isRunning) {
+        if (!this.ctx) return;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(isRunning ? 92 : 68, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(26, this.ctx.currentTime + 0.08);
+        gain.gain.setValueAtTime(isRunning ? 0.11 : 0.05, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.08);
+    }
+
+    playHeartbeat(dangerLevel) {
+        if (!this.ctx || dangerLevel <= 0) return;
+        const now = performance.now();
+        const interval = Math.max(280, 950 - dangerLevel * 650);
+        if (now - this.lastHeartbeat < interval) return;
+        this.lastHeartbeat = now;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(60, this.ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(28, this.ctx.currentTime + 0.16);
+        gain.gain.setValueAtTime(0.24 * dangerLevel, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.18);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start();
+        osc.stop(this.ctx.currentTime + 0.18);
+    }
+
+    playJumpScare() {
+        if (!this.ctx) return;
+        const osc1 = this.ctx.createOscillator();
+        const osc2 = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc1.type = 'sawtooth';
+        osc2.type = 'square';
+        osc1.frequency.setValueAtTime(145, this.ctx.currentTime);
+        osc1.frequency.linearRampToValueAtTime(50, this.ctx.currentTime + 0.8);
+        osc2.frequency.setValueAtTime(430, this.ctx.currentTime);
+        osc2.frequency.linearRampToValueAtTime(100, this.ctx.currentTime + 0.8);
+        gain.gain.setValueAtTime(0.32, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.85);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc1.start();
+        osc2.start();
+        osc1.stop(this.ctx.currentTime + 0.85);
+        osc2.stop(this.ctx.currentTime + 0.85);
+    }
 }
+const audio = new HorrorAudio();
 
-function playTone(freq, type, duration, vol = 0.08) {
-  if (!audioCtx) return;
-  try {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
-    gain.gain.setValueAtTime(vol, audioCtx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start();
-    osc.stop(audioCtx.currentTime + duration);
-  } catch (e) {}
-}
-
-function playStepSound(isRunning) {
-  const now = performance.now();
-  const interval = isRunning ? 310 : 480;
-  if (now - lastStepTime > interval) {
-    lastStepTime = now;
-    playTone(isRunning ? 85 : 65, "triangle", 0.09, isRunning ? 0.06 : 0.03);
-  }
-}
-
-function playHeartbeat(distance) {
-  const now = performance.now();
-  const interval = Math.max(320, distance * 45);
-  if (now - lastHeartbeatTime > interval) {
-    lastHeartbeatTime = now;
-    playTone(52, "sine", 0.14, 0.14);
-    setTimeout(() => playTone(44, "sine", 0.18, 0.1), 130);
-  }
-}
-
-/* ==========================================================================
-   2. INTERFACE, LOJA DE APRIMORAMENTOS E NOTIFICAÇÕES
-   ========================================================================== */
-let toastTimeout;
-function showToast(msg) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.style.display = "block";
-  clearTimeout(toastTimeout);
-  toastTimeout = setTimeout(() => { el.style.display = "none"; }, 3200);
-}
-
-function updateHUD() {
-  document.getElementById("coins").textContent = coins;
-  document.getElementById("gameCoins").textContent = coins;
-  document.getElementById("shopCoins").textContent = coins;
-  document.getElementById("health").textContent = Math.ceil(health);
-  document.getElementById("maxHealthHud").textContent = maxHealth;
-  document.getElementById("stamina").textContent = Math.floor(stamina);
-  document.getElementById("keysCount").textContent = keysCollected;
-  document.getElementById("camModeLabel").textContent =
-    camMode === "first" ? "1ª Pessoa" : "2ª Pessoa (Ombro)";
-}
-
-function createRoom(privateRoom) {
-  roomCodeGlobal = Math.random().toString(36).substring(2, 8).toUpperCase();
-  showToast((privateRoom ? "🔒 Sala Privada criada: " : "🌐 Sala Pública criada: ") + roomCodeGlobal);
-}
-
-function joinRoom() {
-  const code = document.getElementById("roomCode").value.trim().toUpperCase();
-  if (!code) { showToast("⚠️ Digite o código da sala!"); return; }
-  roomCodeGlobal = code;
-  showToast("✅ Conectado à sala " + roomCodeGlobal + " (Modo Local/Simulado)");
-}
-
-function renderUpgrades() {
-  const container = document.getElementById("upgradesList");
-  container.innerHTML = "";
-  for (const [key, up] of Object.entries(upgrades)) {
-    const isMax = up.level >= up.max;
-    const cost = up.baseCost * up.level;
-    const div = document.createElement("div");
-    div.className = "upgrade-item";
-    div.innerHTML = `
-      <div class="upgrade-info">
-        <b>${up.name} (Nv. ${up.level}/${up.max})</b>
-        <small>${up.desc}</small>
-      </div>
-      <button ${isMax ? "disabled style='opacity:0.5;cursor:default'" : ""} onclick="buyUpgrade('${key}')">
-        ${isMax ? "MÁXIMO" : "💰 " + cost + " NC"}
-      </button>
-    `;
-    container.appendChild(div);
-  }
-}
-
-function buyUpgrade(key) {
-  const up = upgrades[key];
-  if (up.level >= up.max) return;
-  const cost = up.baseCost * up.level;
-  if (coins < cost) {
-    showToast("❌ Nightmare Coins insuficientes!");
-    return;
-  }
-  coins -= cost;
-  up.level++;
-  playTone(520, "sine", 0.25, 0.1);
-
-  if (key === "armor") {
-    maxHealth = 100 + (up.level - 1) * 25;
-    health = Math.min(maxHealth, health + 35);
-  }
-  applyPlayerUpgrades();
-  updateHUD();
-  renderUpgrades();
-  showToast(`⬆️ ${up.name} aprimorado para Nível ${up.level}!`);
-}
-
-function applyPlayerUpgrades() {
-  if (!player) return;
-  const flLevel = upgrades.flashlight.level;
-  if (player.flashlight) {
-    player.flashlight.distance = 22 + flLevel * 7;
-    player.flashlight.intensity = 2.4 + flLevel * 0.65;
-    player.flashlight.angle = 0.48 + flLevel * 0.06;
-  }
-}
-
-function openShop() {
-  renderUpgrades();
-  updateHUD();
-  document.getElementById("shop").style.display = "block";
-}
-function closeShop() {
-  document.getElementById("shop").style.display = "none";
-}
-
-function toggleCameraMode() {
-  camMode = camMode === "first" ? "second" : "first";
-  // Oculta a cabeça do jogador em 1ª pessoa para não bloquear a visão
-  if (player && player.headGroup) {
-    player.headGroup.visible = (camMode === "second");
-  }
-  document.getElementById("crosshair").style.display = (camMode === "first" && !dual) ? "block" : "none";
-  updateHUD();
-  showToast("👁️ Câmera: " + (camMode === "first" ? "1ª Pessoa (Imersiva)" : "2ª Pessoa (Visão Sobre o Ombro)"));
-}
-
-function toggleRadarExpand() {
-  radarExpanded = !radarExpanded;
-  const el = document.getElementById("radarContainer");
-  const canvas = document.getElementById("radarCanvas");
-  if (radarExpanded) {
-    el.classList.add("expanded");
-    canvas.width = 330;
-    canvas.height = 330;
-  } else {
-    el.classList.remove("expanded");
-    canvas.width = 175;
-    canvas.height = 175;
-  }
-}
-
-/* ==========================================================================
-   3. TEXTURAS PROCEDURAIS REALISTAS (MADEIRA, PAPEL DE PAREDE, PELE, TECIDO)
-   ========================================================================== */
+// --- GERADOR DE TEXTURAS PROCEDURAIS ---
 function createProceduralTexture(type) {
-  const c = document.createElement("canvas");
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext("2d");
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
 
-  if (type === "wood") {
-    ctx.fillStyle = "#2b1c14";
-    ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 32) {
-      ctx.fillStyle = (y / 32) % 2 === 0 ? "#24160f" : "#302017";
-      ctx.fillRect(0, y, 256, 30);
-      ctx.fillStyle = "#120a06";
-      ctx.fillRect(0, y + 30, 256, 2);
-      // Veios da madeira
-      ctx.strokeStyle = "rgba(10,5,2,0.35)";
-      for (let i = 0; i < 6; i++) {
-        ctx.beginPath();
-        ctx.moveTo(0, y + Math.random() * 28);
-        ctx.lineTo(256, y + Math.random() * 28);
-        ctx.stroke();
-      }
+    if (type === 'wood') {
+        ctx.fillStyle = '#291a11';
+        ctx.fillRect(0, 0, 256, 256);
+        for (let i = 0; i < 8; i++) {
+            const y = i * 32;
+            ctx.fillStyle = i % 2 === 0 ? '#22150d' : '#301e14';
+            ctx.fillRect(0, y, 256, 30);
+            ctx.fillStyle = '#120a06';
+            ctx.fillRect(0, y + 30, 256, 2);
+            ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.moveTo(0, y + 10);
+            ctx.bezierCurveTo(80, y + 4, 170, y + 22, 256, y + 12);
+            ctx.stroke();
+        }
+    } else if (type === 'wallpaper') {
+        ctx.fillStyle = '#2b2e28';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.fillStyle = 'rgba(16, 18, 15, 0.45)';
+        for (let x = 0; x < 256; x += 32) ctx.fillRect(x, 0, 14, 256);
+        for (let i = 0; i < 45; i++) {
+            ctx.fillStyle = `rgba(10, 12, 8, ${Math.random() * 0.25})`;
+            ctx.beginPath();
+            ctx.arc(Math.random() * 256, Math.random() * 256, Math.random() * 26 + 6, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    } else if (type === 'ceiling') {
+        ctx.fillStyle = '#17171a';
+        ctx.fillRect(0, 0, 256, 256);
+        ctx.strokeStyle = '#0e0e11';
+        ctx.lineWidth = 4;
+        for (let x = 0; x < 256; x += 64) ctx.strokeRect(x, 0, 64, 256);
     }
-  } else if (type === "wallpaper") {
-    ctx.fillStyle = "#2d2a24";
-    ctx.fillRect(0, 0, 256, 256);
-    // Listras antigas estilo mansão Granny
-    for (let x = 0; x < 256; x += 32) {
-      ctx.fillStyle = "rgba(65, 58, 46, 0.45)";
-      ctx.fillRect(x, 0, 14, 256);
-    }
-    // Manchas de umidade / mofo
-    for (let i = 0; i < 45; i++) {
-      ctx.fillStyle = `rgba(15, 18, 14, ${Math.random() * 0.25})`;
-      ctx.beginPath();
-      ctx.arc(Math.random() * 256, Math.random() * 256, 10 + Math.random() * 28, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Rodapé de madeira
-    ctx.fillStyle = "#1b110b";
-    ctx.fillRect(0, 226, 256, 30);
-  } else if (type === "ceiling") {
-    ctx.fillStyle = "#181514";
-    ctx.fillRect(0, 0, 256, 256);
-    for (let x = 0; x < 256; x += 64) {
-      ctx.fillStyle = "#100d0c";
-      ctx.fillRect(x, 0, 10, 256);
-    }
-  } else if (type === "carpet") {
-    ctx.fillStyle = "#4a121b";
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.strokeStyle = "#8c6d23";
-    ctx.lineWidth = 8;
-    ctx.strokeRect(12, 12, 232, 232);
-  }
 
-  const tex = new THREE.CanvasTexture(c);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
 }
 
-/* ==========================================================================
-   4. PLANTA DA MANSÃO ESTILO GRANNY (CÔMODOS, PORTAS, MÓVEIS E COLISÕES)
-   ========================================================================== */
-const MANSION_SIZE = 60; // -30 a +30
-
-// Definição dos cômodos para o Radar e spawn de itens
-const MANSION_ROOMS = [
-  { name: "HALL PRINCIPAL", x: 0, z: 14, w: 22, d: 18 },
-  { name: "SALA DE JANTAR", x: -19, z: 12, w: 16, d: 20 },
-  { name: "COZINHA VELHA",  x: -19, z: -12, w: 16, d: 22 },
-  { name: "BIBLIOTECA",     x: 19, z: 12, w: 16, d: 20 },
-  { name: "QUARTO GRANNY",  x: 19, z: -12, w: 16, d: 22 },
-  { name: "CORREDOR ESCURO",x: 0, z: -4, w: 20, d: 14 },
-  { name: "PORÃO / SAÍDA",  x: 0, z: -20, w: 20, d: 14 }
+// --- PLANTA DA MANSÃO (GRID 2D -> MUNDO 3D) ---
+const TILE_SIZE = 4;
+const MANSION_GRID = [
+    [1,1,1,1,1,1,1,2,1,1,1,1,1,1,1], // [0][7] = Porta de Saída Principal
+    [1,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+    [1,1,0,1,1,1,0,0,0,1,1,1,0,1,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,1,0,1,1,1,0,0,0,1,1,1,0,1,1],
+    [1,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,0,0,0,1,0,0,0,1,0,0,0,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
 ];
+const GRID_ROWS = MANSION_GRID.length;
+const GRID_COLS = MANSION_GRID[0].length;
+const worldOffsetX = -(GRID_COLS * TILE_SIZE) / 2;
+const worldOffsetZ = -(GRID_ROWS * TILE_SIZE) / 2;
 
-function addWall(x, z, w, d, h = 5.2, mat) {
-  const geo = new THREE.BoxGeometry(w, h, d);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.position.set(x, h / 2, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
+function getRoomNameAt(wx, wz) {
+    const col = Math.floor((wx - worldOffsetX) / TILE_SIZE);
+    const row = Math.floor((wz - worldOffsetZ) / TILE_SIZE);
+    if (row <= 3 && col <= 4) return 'Quarto Sombrio';
+    if (row <= 3 && col >= 10) return 'Cozinha Antiga';
+    if (row >= 8 && col <= 4) return 'Sala de Estar';
+    if (row >= 8 && col >= 10) return 'Porão / Depósito';
+    if (col >= 5 && col <= 9) return 'Hall Principal';
+    return 'Corredor';
+}
 
-  wallColliders.push({
-    minX: x - w / 2,
-    maxX: x + w / 2,
-    minZ: z - d / 2,
-    maxZ: z + d / 2
-  });
-  return mesh;
+// --- INICIALIZAÇÃO DA CENA 3D ---
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setScissorTest(true);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x050508);
+scene.fog = new THREE.FogExp2(0x060609, 0.052);
+
+const ambientLight = new THREE.AmbientLight(0x2d3242, 0.45);
+scene.add(ambientLight);
+
+// Lustres antigos
+const chandelierLights = [];
+[
+    { x: 0, z: -2 }, { x: -14, z: -12 }, { x: 14, z: -12 },
+    { x: -14, z: 12 }, { x: 14, z: 12 }
+].forEach(pos => {
+    const pLight = new THREE.PointLight(0xffaa55, 0.78, 16, 1.8);
+    pLight.position.set(pos.x, 3.6, pos.z);
+    scene.add(pLight);
+    chandelierLights.push({ light: pLight, baseIntensity: 0.78 });
+});
+
+// Chão, Teto e Paredes
+const woodTex = createProceduralTexture('wood');
+woodTex.repeat.set(16, 16);
+const wallTex = createProceduralTexture('wallpaper');
+const ceilTex = createProceduralTexture('ceiling');
+ceilTex.repeat.set(16, 16);
+
+const floorGeo = new THREE.PlaneGeometry(GRID_COLS * TILE_SIZE, GRID_ROWS * TILE_SIZE);
+const floorMesh = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.85 }));
+floorMesh.rotation.x = -Math.PI / 2;
+floorMesh.receiveShadow = true;
+scene.add(floorMesh);
+
+const ceilMesh = new THREE.Mesh(floorGeo, new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.95 }));
+ceilMesh.rotation.x = Math.PI / 2;
+ceilMesh.position.y = 4.2;
+scene.add(ceilMesh);
+
+const wallColliders = [];
+const wallGeo = new THREE.BoxGeometry(TILE_SIZE, 4.2, TILE_SIZE);
+const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.9 });
+const exitDoorMat = new THREE.MeshStandardMaterial({ color: 0x15803d, emissive: 0x064e3b, roughness: 0.5 });
+let exitDoorPos = new THREE.Vector3();
+
+for (let r = 0; r < GRID_ROWS; r++) {
+    for (let c = 0; c < GRID_COLS; c++) {
+        const cell = MANSION_GRID[r][c];
+        const wx = worldOffsetX + c * TILE_SIZE + TILE_SIZE / 2;
+        const wz = worldOffsetZ + r * TILE_SIZE + TILE_SIZE / 2;
+
+        if (cell === 1 || cell === 2) {
+            const mesh = new THREE.Mesh(wallGeo, cell === 2 ? exitDoorMat : wallMat);
+            mesh.position.set(wx, 2.1, wz);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            scene.add(mesh);
+
+            wallColliders.push({
+                minX: wx - TILE_SIZE / 2, maxX: wx + TILE_SIZE / 2,
+                minZ: wz - TILE_SIZE / 2, maxZ: wz + TILE_SIZE / 2
+            });
+
+            if (cell === 2) {
+                exitDoorPos.set(wx, 1.5, wz + TILE_SIZE / 2 + 0.8);
+            }
+        }
+    }
 }
 
 function addFurniture(x, z, w, h, d, color) {
-  const mesh = new THREE.Mesh(
-    new THREE.BoxGeometry(w, h, d),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.75 })
-  );
-  mesh.position.set(x, h / 2, z);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  scene.add(mesh);
-
-  wallColliders.push({
-    minX: x - w / 2,
-    maxX: x + w / 2,
-    minZ: z - d / 2,
-    maxZ: z + d / 2
-  });
-}
-
-function buildMansion() {
-  wallColliders = [];
-  keyMeshes = [];
-  coinMeshes = [];
-  flickeringLights = [];
-
-  const woodTex = createProceduralTexture("wood");
-  woodTex.repeat.set(14, 14);
-  const wallTex = createProceduralTexture("wallpaper");
-  wallTex.repeat.set(3, 1);
-  const ceilTex = createProceduralTexture("ceiling");
-  ceilTex.repeat.set(12, 12);
-  const carpetTex = createProceduralTexture("carpet");
-
-  const wallMat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 });
-
-  // Piso de madeira envelhecida
-  const floor = new THREE.Mesh(
-    new THREE.PlaneGeometry(MANSION_SIZE, MANSION_SIZE),
-    new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.7 })
-  );
-  floor.rotation.x = -Math.PI / 2;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  // Teto fechado da mansão
-  const ceiling = new THREE.Mesh(
-    new THREE.PlaneGeometry(MANSION_SIZE, MANSION_SIZE),
-    new THREE.MeshStandardMaterial({ map: ceilTex, roughness: 0.9 })
-  );
-  ceiling.rotation.x = Math.PI / 2;
-  ceiling.position.y = 5.2;
-  scene.add(ceiling);
-
-  // Tapete vermelho no Hall Principal
-  const rug = new THREE.Mesh(
-    new THREE.PlaneGeometry(8, 13),
-    new THREE.MeshStandardMaterial({ map: carpetTex, roughness: 0.9 })
-  );
-  rug.rotation.x = -Math.PI / 2;
-  rug.position.set(0, 0.02, 14);
-  scene.add(rug);
-
-  // PAREDES EXTERNAS DA MANSÃO
-  addWall(0, 26, 56, 1.2, 5.2, wallMat);   // Parede Sul
-  addWall(-27.5, 0, 1.2, 53, 5.2, wallMat); // Parede Oeste
-  addWall(27.5, 0, 1.2, 53, 5.2, wallMat);  // Parede Leste
-  // Parede Norte com vão para a Porta de Saída Principal (x = 0, z = -26)
-  addWall(-15.5, -26, 25, 1.2, 5.2, wallMat);
-  addWall(15.5, -26, 25, 1.2, 5.2, wallMat);
-
-  // PORTA DE SAÍDA TRANCADA (Objetivo Final)
-  exitDoorMesh = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 4.6, 0.8),
-    new THREE.MeshStandardMaterial({ color: 0x5c1414, roughness: 0.6, metalness: 0.2 })
-  );
-  exitDoorMesh.position.set(0, 2.3, -26);
-  scene.add(exitDoorMesh);
-  exitDoorBox = { minX: -3.2, maxX: 3.2, minZ: -26.8, maxZ: -25.2 };
-  wallColliders.push(exitDoorBox);
-
-  // Placa luminosa "SAÍDA" acima da porta
-  const exitSign = new THREE.Mesh(
-    new THREE.BoxGeometry(2.6, 0.6, 0.3),
-    new THREE.MeshBasicMaterial({ color: 0xff2233 })
-  );
-  exitSign.position.set(0, 4.8, -25.3);
-  scene.add(exitSign);
-
-  // PAREDES INTERNAS (DIVISÃO DOS CÔMODOS COM PORTAS DE PASSAGEM)
-  // Divisória Oeste (entre Hall/Corredor e Sala de Jantar/Cozinha, x = -10.5)
-  addWall(-10.5, 19, 0.9, 13, 5.2, wallMat); // Vão porta em z = 10
-  addWall(-10.5, 1, 0.9, 12, 5.2, wallMat);  // Vão porta em z = -8
-  addWall(-10.5, -18.5, 0.9, 14, 5.2, wallMat);
-
-  // Divisória entre Sala de Jantar e Cozinha (z = 0, x de -27 a -10.5)
-  addWall(-21.5, 0, 11, 0.9, 5.2, wallMat); // Vão porta em x = -13.5
-
-  // Divisória Leste (entre Hall/Corredor e Biblioteca/Quarto Granny, x = 10.5)
-  addWall(10.5, 19, 0.9, 13, 5.2, wallMat);  // Vão porta em z = 10
-  addWall(10.5, 1, 0.9, 12, 5.2, wallMat);   // Vão porta em z = -8
-  addWall(10.5, -18.5, 0.9, 14, 5.2, wallMat);
-
-  // Divisória entre Biblioteca e Quarto Granny (z = 0, x de 10.5 a 27)
-  addWall(21.5, 0, 11, 0.9, 5.2, wallMat);  // Vão porta em x = 13.5
-
-  // Divisória entre Hall Principal e Corredor Escuro (z = 4.5)
-  addWall(-6.5, 4.5, 7.5, 0.9, 5.2, wallMat); // Passagem central em x = 0
-  addWall(6.5, 4.5, 7.5, 0.9, 5.2, wallMat);
-
-  // Divisória entre Corredor Escuro e Porão/Saída (z = -12.5)
-  addWall(-6.5, -12.5, 7.5, 0.9, 5.2, wallMat); // Passagem central em x = 0
-  addWall(6.5, -12.5, 7.5, 0.9, 5.2, wallMat);
-
-  // MÓVEIS ESTILO GRANNY (MESAS, CAMAS, ESTANTES, ARMÁRIOS)
-  addFurniture(-19, 12, 3.2, 1.1, 7.5, 0x3b2316); // Mesa longa Sala de Jantar
-  addFurniture(-23, -15, 2.2, 1.2, 6.5, 0x45494f); // Balcão Cozinha
-  addFurniture(23, 14, 1.4, 3.8, 6.0, 0x2e1a10);  // Estante Biblioteca 1
-  addFurniture(16, 18, 5.0, 3.8, 1.4, 0x2e1a10);  // Estante Biblioteca 2
-  addFurniture(21, -15, 4.2, 1.1, 5.2, 0x4a1822); // Cama de casal Quarto Granny
-  addFurniture(-5, -19, 2.2, 2.0, 2.2, 0x38281c); // Caixotes no Porão
-
-  // LUZES DE TETO PISCANDO NOS CÔMODOS
-  const lampPositions = [
-    [0, 14], [-19, 12], [-19, -12], [19, 12], [19, -12], [0, -4], [0, -20]
-  ];
-  lampPositions.forEach(([lx, lz], idx) => {
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.22, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xffcf87 })
-    );
-    bulb.position.set(lx, 4.9, lz);
-    scene.add(bulb);
-
-    const pLight = new THREE.PointLight(0xffb86c, 0.75, 16);
-    pLight.position.set(lx, 4.6, lz);
-    scene.add(pLight);
-    flickeringLights.push({ light: pLight, bulb, phase: idx * 1.7 });
-  });
-
-  // CHAVES ENFERRUJADAS (3 CHAVES ESPALHADAS EM CÔMODOS DISTINTOS)
-  const keyLocations = [
-    { x: -23, z: -18, room: "Cozinha Velha" },
-    { x: 23,  z: -19, room: "Quarto da Granny" },
-    { x: -22, z: 18,  room: "Sala de Jantar" }
-  ];
-  keyLocations.forEach(loc => {
-    const keyGroup = new THREE.Group();
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.28, 0.07, 8, 16),
-      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x805500, metalness: 0.8, roughness: 0.2 })
-    );
-    const shaft = new THREE.Mesh(
-      new THREE.BoxGeometry(0.1, 0.55, 0.08),
-      new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0x805500, metalness: 0.8 })
-    );
-    shaft.position.y = -0.45;
-    keyGroup.add(ring, shaft);
-
-    const keyGlow = new THREE.PointLight(0xffd166, 0.9, 5);
-    keyGroup.add(keyGlow);
-
-    keyGroup.position.set(loc.x, 1.3, loc.z);
-    scene.add(keyGroup);
-    keyMeshes.push({ mesh: keyGroup, collected: false, room: loc.room });
-  });
-
-  // NIGHTMARE COINS COLETÁVEIS PELOS CÔMODOS
-  const coinCoords = [
-    [16, 11], [22, 16], [-15, 7], [-24, -7], [5, -18], [-6, -21], [0, 2]
-  ];
-  coinCoords.forEach(([cx, cz]) => {
-    const cMesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.32, 0.08, 16),
-      new THREE.MeshStandardMaterial({ color: 0xffc300, emissive: 0x553300, metalness: 0.85, roughness: 0.2 })
-    );
-    cMesh.rotation.x = Math.PI / 2;
-    cMesh.position.set(cx, 1.1, cz);
-    scene.add(cMesh);
-    coinMeshes.push({ mesh: cMesh, collected: false });
-  });
-}
-
-/* ==========================================================================
-   5. PERSONAGENS ARTICULADOS REALISTAS + CRIATURA ESTILO GRANNY
-   ========================================================================== */
-function createRealisticPlayer(shirtColor, x, z) {
-  const root = new THREE.Group();
-  root.position.set(x, 0, z);
-
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xdcb496, roughness: 0.55 });
-  const shirtMat = new THREE.MeshStandardMaterial({ color: shirtColor, roughness: 0.7 });
-  const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e222d, roughness: 0.8 });
-  const bootMat  = new THREE.MeshStandardMaterial({ color: 0x0f1014, roughness: 0.6 });
-  const hairMat  = new THREE.MeshStandardMaterial({ color: 0x1c1410, roughness: 0.9 });
-
-  // Tronco / Jaqueta
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.95, 0.36), shirtMat);
-  torso.position.y = 1.32;
-  torso.castShadow = true;
-  root.add(torso);
-
-  // Grupo da Cabeça (ocultável em 1ª pessoa)
-  const headGroup = new THREE.Group();
-  headGroup.position.set(0, 1.98, 0);
-
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.22, 12), skinMat);
-  neck.position.y = -0.14;
-  headGroup.add(neck);
-
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 20), skinMat);
-  head.scale.set(0.92, 1.08, 0.96);
-  head.castShadow = true;
-  headGroup.add
+    const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.
